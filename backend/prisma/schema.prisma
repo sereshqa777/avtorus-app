@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum BodyType {
+  SEDAN
+  HATCHBACK
+  WAGON
+  SUV
+  CROSSOVER
+  COUPE
+  MINIVAN
+  PICKUP
+}
+
+enum StaffRole {
+  ADMIN
+  MANAGER
+}
+
+model CarModel {
+  id          String   @id @default(cuid())
+  brand       String
+  name        String
+  bodyType    BodyType
+  basePrice   Int      // in rubles
+  powerHp     Int
+  drive       String   // FWD/RWD/AWD etc.
+  fuel        String
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  trims       Trim[]
+}
+
+model Trim {
+  id          String   @id @default(cuid())
+  modelId     String
+  name        String
+  priceDelta  Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  model       CarModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  options     Option[]
+  incompatibilities OptionIncompatibility[]
+}
+
+model Option {
+  id          String   @id @default(cuid())
+  trimId      String
+  code        String
+  name        String
+  price       Int
+  category    String
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  trim        Trim     @relation(fields: [trimId], references: [id], onDelete: Cascade)
+
+  incompatibilitiesA OptionIncompatibility[] @relation("OptionA")
+  incompatibilitiesB OptionIncompatibility[] @relation("OptionB")
+
+  @@unique([trimId, code])
+}
+
+model OptionIncompatibility {
+  id          String @id @default(cuid())
+  trimId      String
+  optionAId   String
+  optionBId   String
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  trim        Trim    @relation(fields: [trimId], references: [id], onDelete: Cascade)
+
+  optionA     Option @relation("OptionA", fields: [optionAId], references: [id], onDelete: Cascade)
+  optionB     Option @relation("OptionB", fields: [optionBId], references: [id], onDelete: Cascade)
+
+  @@index([trimId])
+  @@unique([trimId, optionAId, optionBId])
+}
+
+model Lead {
+  id          String   @id @default(cuid())
+  type        String   // test-drive, callback, etc.
+  nameEnc     String
+  phoneEnc    String
+  modelId     String?
+  trimId      String?
+  configJson  Json?
+  createdAt   DateTime @default(now())
+}
+
+model CreditQuote {
+  id          String   @id @default(cuid())
+  amount      Int
+  termMonths  Int
+  rate        Float
+  monthly     Int
+  createdAt   DateTime @default(now())
+}
+
+
+model StaffUser {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  role         StaffRole  @default(MANAGER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  auditLogs    AuditLog[]
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     StaffUser? @relation(fields: [actorId], references: [id])
+  action    String
+  entity    String?
+  entityId  String?
+  meta      Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+}
